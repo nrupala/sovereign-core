@@ -31,6 +31,7 @@ export function weekKey(ts) {
     return `${d.getFullYear()}-W${String(offset).padStart(2, '0')}`;
 }
 
+/** Coerce a value to a finite number, returning the fallback (default 0) when the coercion is not finite. */
 function num(v, fallback = 0) { const n = Number(v); return Number.isFinite(n) ? n : fallback; }
 
 /**

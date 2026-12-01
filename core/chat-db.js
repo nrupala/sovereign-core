@@ -23,12 +23,14 @@ let opfsRoot = null;
 let idb = null;
 const memory = { contacts: new Map(), conversations: new Map(), messages: new Map() };
 
+/** Log a chat-database message to the console at the given level (error, warn, or info), prefixed with [ChatDB]. */
 function log(level, msg, err) {
     if (level === 'error') console.error('[ChatDB]', msg, err || '');
     else if (level === 'warn') console.warn('[ChatDB]', msg, err || '');
     else console.log('[ChatDB]', msg);
 }
 
+/** Initialise OPFS chat storage: open the root directory, create the chat directory and one subdirectory per store, and set the mode to opfs. Returns false when OPFS is unavailable or fails. */
 async function initOPFS() {
     try {
         if (!navigator.storage || !navigator.storage.getDirectory) return false;
@@ -44,6 +46,7 @@ async function initOPFS() {
     } catch (err) { log('warn', 'OPFS init failed', err); return false; }
 }
 
+/** Open the chat IndexedDB database, creating the contacts, conversations, messages and attachments stores on upgrade. Resolves true on success, false on any failure. */
 function openIDB() {
     return new Promise((resolve) => {
         try {
@@ -60,6 +63,7 @@ function openIDB() {
     });
 }
 
+/** Initialise chat storage exactly once (shared promise): OPFS first, IndexedDB second, in-memory maps as the last resort. */
 async function ensureInit() {
     if (initPromise) return initPromise;
     initPromise = (async () => {
@@ -75,6 +79,7 @@ async function ensureInit() {
 
 /* ---------- OPFS primitives ---------- */
 
+/** Write an object (JSON-serialized unless already text) to the OPFS file at the given chat path, creating directories as needed. */
 async function opfsWrite(path, obj) {
     const [dirPath, fileName] = splitPath(path);
     let dir = opfsRoot;
@@ -85,6 +90,7 @@ async function opfsWrite(path, obj) {
     await w.close();
 }
 
+/** Read and JSON-parse the OPFS file at the given chat path; returns null for an empty file. */
 async function opfsRead(path) {
     const [dirPath, fileName] = splitPath(path);
     let dir = opfsRoot;
@@ -95,6 +101,7 @@ async function opfsRead(path) {
     return text.length ? JSON.parse(text) : null;
 }
 
+/** Delete the OPFS file at the given chat path. */
 async function opfsDelete(path) {
     const [dirPath, fileName] = splitPath(path);
     let dir = opfsRoot;
@@ -102,6 +109,7 @@ async function opfsDelete(path) {
     await dir.removeEntry(fileName);
 }
 
+/** List the entry names inside an OPFS directory given as a slash path such as `chat/contacts`. */
 async function opfsList(dirPath) {
     // dirPath is a string like 'chat/contacts' — split it; iterating the string
     // itself walks per-CHARACTER handles and throws NotFoundError.
@@ -113,6 +121,7 @@ async function opfsList(dirPath) {
     return names;
 }
 
+/** Split a slash path into its directory parts and its final file name. */
 function splitPath(path) {
     const parts = path.split('/');
     const fileName = parts.pop();
@@ -121,6 +130,7 @@ function splitPath(path) {
 
 /* ---------- IndexedDB primitives ---------- */
 
+/** Run one IndexedDB transaction against a store and resolve with the request result when the transaction completes. */
 function idbTx(store, mode, fn) {
     return new Promise((resolve, reject) => {
         const tx = idb.transaction(store, mode);
@@ -130,13 +140,18 @@ function idbTx(store, mode, fn) {
     });
 }
 
+/** Put a record into an IndexedDB store. One-line wrapper over idbTx. */
 async function idbPut(store, value) { return idbTx(store, 'readwrite', s => s.put(value)); }
+/** Get one record by id from an IndexedDB store. One-line wrapper over idbTx. */
 async function idbGet(store, id) { return idbTx(store, 'readonly', s => s.get(id)); }
+/** Get all records from an IndexedDB store. One-line wrapper over idbTx. */
 async function idbGetAll(store) { return idbTx(store, 'readonly', s => s.getAll()); }
+/** Delete one record by id from an IndexedDB store. One-line wrapper over idbTx. */
 async function idbDelete(store, id) { return idbTx(store, 'readwrite', s => s.delete(id)); }
 
 /* ---------- Unified record access ---------- */
 
+/** Make a record JSON-safe: convert Uint8Array and ArrayBuffer values (ciphertext, IVs, public keys) to plain arrays, leaving other values untouched. */
 function serialize(keyObj) {
     // Ensure ciphertext/iv/publicKey survive JSON (ArrayBuffer/TypedArray -> arrays)
     const out = {};
@@ -148,6 +163,7 @@ function serialize(keyObj) {
     return out;
 }
 
+/** Store one record of the given kind through the active backend (OPFS file, IndexedDB store, or memory map), after serialization. */
 async function putRecord(kind, record) {
     await ensureInit();
     const rec = serialize(record);
@@ -156,6 +172,7 @@ async function putRecord(kind, record) {
     memory[kind].set(rec.id, rec);
 }
 
+/** Read one record of the given kind by id from the active backend; returns null when absent in memory mode. */
 async function getRecord(kind, id) {
     await ensureInit();
     if (mode === 'opfs') return opfsRead(`chat/${kind}/${id}.json`);
@@ -163,6 +180,7 @@ async function getRecord(kind, id) {
     return memory[kind].get(id) || null;
 }
 
+/** Read every record of the given kind from the active backend; unreadable OPFS files are logged and skipped. */
 async function getAllRecords(kind) {
     await ensureInit();
     if (mode === 'opfs') {
@@ -179,6 +197,7 @@ async function getAllRecords(kind) {
     return [...memory[kind].values()];
 }
 
+/** Delete one record of the given kind by id from the active backend. */
 async function deleteRecord(kind, id) {
     await ensureInit();
     if (mode === 'opfs') return opfsDelete(`chat/${kind}/${id}.json`);
@@ -188,6 +207,7 @@ async function deleteRecord(kind, id) {
 
 /* ================= Public API ================= */
 
+/** Save a contact: store the { id, name, publicKey, createdAt } record in the contacts store, defaulting createdAt to now; throws when id or name is missing. */
 export async function saveContact({ id, name, publicKey, createdAt }) {
     if (!id || !name) throw new Error('saveContact: id and name are required');
     await putRecord('contacts', { id, name, publicKey, createdAt: createdAt || Date.now() });

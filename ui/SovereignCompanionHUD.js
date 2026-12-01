@@ -8,6 +8,7 @@ import { parseSovereignIntent, saveCompanionMemory } from '../core/companion.js'
 import { syncBus } from '../core/sync.js';
 
 class SovereignCompanionHUD extends HTMLElement {
+    /** Create the companion HUD: attach the open shadow root, seed the chat with the companion's local-only greeting, and snapshot the sync bus status and peer count. */
     constructor() {
         super();
         this.attachShadow({ mode: 'open' });
@@ -16,6 +17,7 @@ class SovereignCompanionHUD extends HTMLElement {
         this.peerCount = syncBus.peerCount;
     }
 
+    /** Component connected: render, re-render on sync presence events, append decrypted peer messages to the chat, and post the tip that sync is connected from Settings. */
     connectedCallback() {
         this.render();
         syncBus.addEventListener('presence', () => {
@@ -35,6 +37,7 @@ class SovereignCompanionHUD extends HTMLElement {
         this.addMessage('bot', 'Tip: connect sync from Settings > Sovereign Sync to go online.');
     }
 
+    /** Handle one line of companion input: echo it, parse its intent, emit a sovereign-action event for task creation, run and report a security audit, or show the reply — and replicate plain text to the first peer over the Double Ratchet sync bus when peers are present. */
     async handleInput(text) {
         this.addMessage('user', text);
         const { intent, payload } = await parseSovereignIntent(text);
@@ -76,6 +79,7 @@ class SovereignCompanionHUD extends HTMLElement {
         }
     }
 
+    /** Append a message of the given type (user, bot or peer) to the chat history, re-render, and scroll the chat to the bottom. */
     addMessage(type, text) {
         this.chatHistory.push({ type, text });
         this.render();
@@ -83,6 +87,7 @@ class SovereignCompanionHUD extends HTMLElement {
         chat.scrollTop = chat.scrollHeight;
     }
 
+    /** Render the HUD card — sync status, peer count, chat history and input box — into the shadow root, and wire the input's Enter key to handleInput. */
     render() {
         this.shadowRoot.innerHTML = `
             <style>

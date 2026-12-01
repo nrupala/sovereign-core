@@ -7,6 +7,7 @@
  */
 
 export class CompanionEngine {
+    /** Create an empty companion engine: no memories, mood history or milestones loaded, no interaction timestamp, and no vault key set. */
     constructor() {
         this._memories = [];
         this._moodHistory = [];
@@ -24,6 +25,7 @@ export class CompanionEngine {
     }
 
     /* ── Encrypt data with vault key ── */
+    /** Encrypt data with the vault key (AES-GCM via core/crypto.js) and return the JSON envelope with ciphertext and IV as arrays. Without a key, returns the plain JSON serialization — the fallback the header's zero-plaintext claim does not cover; see the fix record flag. */
     async _encrypt(data) {
         if (!this._key) return JSON.stringify(data); // Fallback if no key
         const { encryptData } = await import('./crypto.js');
@@ -32,6 +34,7 @@ export class CompanionEngine {
     }
 
     /* ── Decrypt data with vault key ── */
+    /** Decrypt a stored companion envelope with the vault key and parse the JSON. Legacy values without ciphertext/IV fields parse as plaintext JSON; returns null without a key or on any failure. */
     async _decrypt(encryptedStr) {
         try {
             const parsed = JSON.parse(encryptedStr);
@@ -44,6 +47,7 @@ export class CompanionEngine {
     }
 
     /* ── Load memories from storage (encrypted) ── */
+    /** Load companion state from localStorage (`sovereign-companion`): decrypt memories, mood history and milestones, and restore the last-interaction timestamp. Failures are logged and leave the defaults. */
     async load() {
         try {
             const data = localStorage.getItem('sovereign-companion');
@@ -57,6 +61,7 @@ export class CompanionEngine {
     }
 
     /* ── Save memories to storage (encrypted) ── */
+    /** Save companion state to localStorage: encrypt the most recent 100 memories, the most recent 30 mood entries, and the milestones, and store them with the last-interaction timestamp. */
     async save() {
         try {
             const memories = await this._encrypt(this._memories.slice(-100));
@@ -70,34 +75,40 @@ export class CompanionEngine {
     }
 
     /* ── Remember something important ── */
+    /** Append a memory of the given type (default note) with the current timestamp, then save. */
     remember(text, type = 'note') {
         this._memories.push({ text, type, timestamp: Date.now() });
         this.save();
     }
 
     /* ── Log mood ── */
+    /** Append a mood entry with an optional note and the current timestamp, then save. */
     logMood(mood, note = '') {
         this._moodHistory.push({ mood, note, timestamp: Date.now() });
         this.save();
     }
 
     /* ── Get recent moods ── */
+    /** Return the mood entries from the last `days` days (default 7). */
     getMoodTrend(days = 7) {
         const cutoff = Date.now() - (days * 86400000);
         return this._moodHistory.filter(m => m.timestamp > cutoff);
     }
 
     /* ── Mark milestone ── */
+    /** Record a milestone with its value (default true) and the current timestamp, then save. */
     markMilestone(key, value = true) {
         this._milestones[key] = { value, timestamp: Date.now() };
         this.save();
     }
 
+    /** Return whether the named milestone is recorded with a truthy value. */
     hasMilestone(key) {
         return this._milestones[key]?.value || false;
     }
 
     /* ── Generate greeting based on time, history, and personality ── */
+    /** Build the greeting for this session: a time-of-day line, a warmth line when the user has been away, and celebrations for newly reached milestones (10 completed tasks, 7-day habit streak). Updates the last-interaction timestamp and saves. */
     greet(personality, items) {
         const hour = new Date().getHours();
         let timeGreeting = '';
@@ -143,6 +154,7 @@ export class CompanionEngine {
     }
 
     /* ── Empathetic response based on context ── */
+    /** Reply to a user message: detect emotional, task and finance topics in the text, remember emotional messages, and answer with the personality's companion line for the topic or a built-in empathetic fallback. */
     respond(text, items, personality) {
         const lower = text.toLowerCase();
 
@@ -190,6 +202,7 @@ export class CompanionEngine {
     }
 
     /* ── Daily reflection prompt ── */
+    /** Build the daily reflection prompt: counts today's completed tasks and habit check-ins, summarizes them, and asks how the user is feeling. */
     dailyReflection(items) {
         const today = new Date().toDateString();
         const todayItems = items.filter(i => new Date(i.timestamp).toDateString() === today);
@@ -209,6 +222,7 @@ export class CompanionEngine {
     }
 
     /* ── Mood check-in ── */
+    /** Return a mood check-in prompt for the morning (08:00-10:00) or evening (17:00-19:00) window, or null when the user already checked in today or it is outside both windows. */
     moodCheckIn() {
         const today = new Date().toDateString();
         const todayMoods = this._moodHistory.filter(m => new Date(m.timestamp).toDateString() === today);

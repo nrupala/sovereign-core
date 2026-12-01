@@ -4,6 +4,7 @@ import { analyzeTasks, analyzeHabits, analyzeSpending, analyzeProductivity, buil
 
 const NOW = new Date('2026-09-17T12:00:00').getTime();
 
+/** Build a task record dated `daysAgo` days before the fixed test instant, with the given completion flag. Test helper. */
 function task(daysAgo, completed) {
     return { type: 'task', timestamp: NOW - daysAgo * 86400000, data: { completed } };
 }

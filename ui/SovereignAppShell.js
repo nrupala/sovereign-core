@@ -7,11 +7,13 @@
 import { exportVaultToBlob, importVaultFromBlob } from '../core/db.js';
 
 class SovereignAppShell extends HTMLElement {
+    /** Create the app shell: attach the open shadow root. */
     constructor() {
         super();
         this.attachShadow({ mode: 'open' });
     }
 
+    /** Component connected: render the shell, listen for vessel-added events with a confirmation toast, and wire the vault export/import controls. */
     connectedCallback() {
         this.render();
         window.addEventListener('sovereign-vessel-added', () => {
@@ -21,6 +23,7 @@ class SovereignAppShell extends HTMLElement {
         this.setupCoreAccess();
     }
 
+    /** Wire the footer controls: export downloads the vault database blob as a .db file, import opens the file picker and restores the chosen vault file, then reloads. */
     setupCoreAccess() {
         const exportBtn = this.shadowRoot.getElementById('export-btn');
         const importBtn = this.shadowRoot.getElementById('import-btn');
@@ -58,6 +61,7 @@ class SovereignAppShell extends HTMLElement {
         };
     }
 
+    /** Show a toast notification with the given message in the shell's notification area; it removes itself after 4 seconds. */
     showNotification(msg) {
         const toast = document.createElement('div');
         toast.className = 'toast';
@@ -66,6 +70,7 @@ class SovereignAppShell extends HTMLElement {
         setTimeout(() => toast.remove(), 4000);
     }
 
+    /** Render the shell markup: navigation, content slot, notification area, and the footer with vault restore/extract controls, into the shadow root. */
     render() {
         this.shadowRoot.innerHTML = `
             <style>

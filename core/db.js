@@ -15,12 +15,14 @@ let dbMode = 'none'; // 'opfs', 'indexeddb'
 let initPromise = null;
 let persisted = false;
 
+/** Log a storage message to the console at the given level (error, warn, or info), prefixed with [DB]. */
 function log(level, msg, err) {
     if (level === 'error') console.error('[DB]', msg, err || '');
     else if (level === 'warn') console.warn('[DB]', msg, err || '');
     else console.log('[DB]', msg);
 }
 
+/** Ask the browser for persistent storage (navigator.storage.persist) once, remember the outcome, and return whether persistence is granted. */
 async function requestPersistence() {
     if (persisted) return true;
     try {
@@ -32,6 +34,7 @@ async function requestPersistence() {
     return persisted;
 }
 
+/** Initialise OPFS storage: open the root directory, create the vessels, vaults and settings directories, and set the mode to opfs. Returns false when OPFS is unavailable or fails. */
 async function initOPFS() {
     try {
         if (!navigator.storage || !navigator.storage.getDirectory) return false;
@@ -45,6 +48,7 @@ async function initOPFS() {
     } catch (err) { log('warn', 'OPFS init failed', err); return false; }
 }
 
+/** Open the vault IndexedDB database (sovereign-vault-v2, version 4), creating the vessels, settings and vaults stores on upgrade; resolves when open, rejects on error. */
 function openIDB() {
     return new Promise((resolve, reject) => {
         const req = indexedDB.open('sovereign-vault-v2', 4);
@@ -59,23 +63,34 @@ function openIDB() {
     });
 }
 
+/** Return the object store handle for one IndexedDB transaction in the given mode (default readonly). */
 function idbTx(store, mode = 'readonly') { return idb.transaction(store, mode).objectStore(store); }
+/** Get all records from an IndexedDB store as a promise. */
 function idbGetAll(store) { return new Promise((resolve, reject) => { const req = idbTx(store).getAll(); req.onsuccess = () => resolve(req.result); req.onerror = () => reject(req.error); }); }
+/** Put a record into an IndexedDB store as a promise. */
 function idbPut(store, data) { return new Promise((resolve, reject) => { const req = idbTx(store, 'readwrite').put(data); req.onsuccess = () => resolve(); req.onerror = () => reject(req.error); }); }
+/** Delete a record by key from an IndexedDB store as a promise. */
 function idbDelete(store, key) { return new Promise((resolve, reject) => { const req = idbTx(store, 'readwrite').delete(key); req.onsuccess = () => resolve(); req.onerror = () => reject(req.error); }); }
+/** Get one record by key from an IndexedDB store as a promise. */
 function idbGet(store, key) { return new Promise((resolve, reject) => { const req = idbTx(store).get(key); req.onsuccess = () => resolve(req.result); req.onerror = () => reject(req.error); }); }
 
 /* ── OPFS Helpers ── */
+/** Resolve the OPFS file handle for a slash path, creating intermediate directories and the file itself when missing. */
 async function opfsGetHandle(path) {
     const parts = path.split('/');
     let current = opfsRoot;
     for (let i = 0; i < parts.length - 1; i++) current = await current.getDirectoryHandle(parts[i], { create: true });
     return current.getFileHandle(parts[parts.length - 1], { create: true });
 }
+/** Write data to the OPFS file at the given path, creating the file when needed. */
 async function opfsWriteFile(path, data) { const h = await opfsGetHandle(path); const w = await h.createWritable(); await w.write(data); await w.close(); }
+/** Read the OPFS file at the given path and return its contents as an ArrayBuffer. */
 async function opfsReadFile(path) { const h = await opfsGetHandle(path); const f = await h.getFile(); return await f.arrayBuffer(); }
+/** Delete the OPFS file at the given path; missing files and directories are ignored silently. */
 async function opfsDeleteFile(path) { try { const parts = path.split('/'); let c = opfsRoot; for (let i = 0; i < parts.length - 1; i++) c = await c.getDirectoryHandle(parts[i]); await c.removeEntry(parts[parts.length - 1]); } catch {} }
+/** List the entry names inside the named OPFS directory. */
 async function opfsListDir(dir) { const entries = []; const dh = await opfsRoot.getDirectoryHandle(dir); for await (const [name] of dh.entries()) entries.push(name); return entries; }
+/** Return true when the OPFS file at the given path can be opened, false otherwise. */
 async function opfsFileExists(path) { try { await opfsGetHandle(path); return true; } catch { return false; } }
 
 /**
@@ -109,6 +124,7 @@ export async function initSovereignDB() {
     return initPromise;
 }
 
+/** Return true when the active storage mode is the IndexedDB fallback. */
 function useIDB() { return dbMode === 'indexeddb'; }
 
 /**

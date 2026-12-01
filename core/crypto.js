@@ -27,12 +27,14 @@ export async function deriveKey(password, salt) {
     }
 }
 
+/** Encrypt a text plaintext under an AES-GCM key with a fresh random 12-byte IV; returns { ciphertext, iv }. */
 export async function encryptData(key, plaintext) {
     const iv = crypto.getRandomValues(new Uint8Array(12));
     const ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(plaintext));
     return { ciphertext: ct, iv };
 }
 
+/** Decrypt AES-GCM ciphertext under the given key and IV, accepting ArrayBuffer, Uint8Array or plain-array inputs, and return the decoded text. */
 export async function decryptData(key, ciphertext, iv) {
     // Ensure ciphertext is ArrayBuffer or ArrayBufferView
     let ct = ciphertext;
@@ -158,6 +160,7 @@ export function vaultDNA(vaultId) {
 
 import { scrubMetadata } from './scrubber.js';
 
+/** Create an encrypted vessel: scrub metadata first when the payload is a Blob, wrap type, payload, tags, priority, colour and timestamp into the vessel record, and encrypt the serialized form under the key. */
 export async function createVessel(key, type, payload, tags = [], priority = 'medium', color = 'none') {
     let sanitized = payload;
     if (payload instanceof Blob) sanitized = await scrubMetadata(payload);

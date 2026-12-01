@@ -70,6 +70,7 @@ THEME = {
 
 
 def load_pages():
+    """Collect the site's pages: every Markdown file in the docs directory (title from its first H1, else the file stem), plus the ASFQC gates page when it exists."""
     pages = []
     for md_path in sorted(DOCS_DIR.glob("*.md")):
         text = md_path.read_text(encoding="utf-8")
@@ -100,6 +101,7 @@ def load_pages():
 
 
 def render_markdown(text):
+    """Render one Markdown document to an HTML body with the docs extensions (extra, tables, fenced code, toc, sane lists, smarty), tagging the first H1 as the page title."""
     body = markdown.markdown(
         text,
         extensions=[
@@ -117,6 +119,7 @@ def render_markdown(text):
 
 
 def build_site():
+    """Build the whole docs site: create the output directory, copy the static assets, render every page through the page template, and write the manifest."""
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     pages = load_pages()
     env = Environment(

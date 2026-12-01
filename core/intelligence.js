@@ -6,12 +6,14 @@
  */
 
 export class IntelligenceEngine {
+    /** Create an empty intelligence engine: no patterns learned yet. */
     constructor() {
         this._patterns = { tags: {}, categories: {}, descriptions: {}, amounts: {}, habits: {} };
         this._loaded = false;
     }
 
     /* ── Learn from items ── */
+    /** Learn patterns from the full item set, replacing any previous patterns: tag, category, description, amount, habit, task-title and note-title frequencies. */
     learn(items) {
         // Reset
         this._patterns = { tags: {}, categories: {}, descriptions: {}, amounts: {}, habits: {}, taskTitles: {}, noteTitles: {} };
@@ -58,6 +60,7 @@ export class IntelligenceEngine {
     }
 
     /* ── Autocomplete: given partial input, return top suggestions ── */
+    /** Autocomplete one field against the learned patterns: values containing the query, most frequent first, up to the limit; with an empty query, returns the field's top values. */
     suggest(field, query, limit = 5) {
         if (!this._loaded) return [];
         const q = query.toLowerCase().trim();
@@ -111,6 +114,7 @@ export class IntelligenceEngine {
         }
     }
 
+    /** Return the most frequent values for a field (tags, ledger descriptions, ledger categories, task titles) with no query filter, up to the limit. */
     _topSuggestions(field, limit) {
         switch (field) {
             case 'tags': return Object.entries(this._patterns.tags).sort((a, b) => b[1] - a[1]).slice(0, limit).map(([k]) => k);
@@ -122,6 +126,7 @@ export class IntelligenceEngine {
     }
 
     /* ── Smart amount suggestion based on category history ── */
+    /** Suggest an amount for a ledger category from its history: median, average, mode and sample count, or null when there is no history for the category. */
     suggestAmount(category) {
         if (!this._loaded || !this._patterns.amounts[category]) return null;
         const amounts = this._patterns.amounts[category];
@@ -135,6 +140,7 @@ export class IntelligenceEngine {
     }
 
     /* ── Anomaly detection: is this amount unusual for the category? ── */
+    /** Detect an anomalous amount for a category using the interquartile range over its history (needs at least 3 samples): returns a high/low finding with the typical range, or null. */
     detectAnomaly(category, amount) {
         if (!this._loaded || !this._patterns.amounts[category]) return null;
         const amounts = this._patterns.amounts[category];
@@ -152,6 +158,7 @@ export class IntelligenceEngine {
     }
 
     /* ── Quick-add chips: most recent/frequent items for fast entry ── */
+    /** Return quick-add chips for a type: the most frequent ledger descriptions, task titles, or tags, up to the limit. */
     quickChips(type, limit = 6) {
         if (!this._loaded) return [];
         switch (type) {
@@ -175,6 +182,7 @@ export class IntelligenceEngine {
     }
 
     /* ── Smart prompts: "You usually log X on Mondays" ── */
+    /** Build smart prompts from the items: a day-of-week pattern nudge, morning/evening time nudges, and an evening reminder for habits not yet checked in today. */
     smartPrompts(items) {
         const prompts = [];
         const now = new Date();

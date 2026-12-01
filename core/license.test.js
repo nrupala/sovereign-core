@@ -32,10 +32,12 @@ const TEST_PUBLIC_JWK = {
 const KID = '0123456789abcdef0123456789abcdef';
 const GOOD_PAYLOAD = { v: 1, product: 'sovereign-core', kid: KID, iat: 1760000000 };
 
+/** Encode bytes as base64url text. Test helper. */
 function b64url(bytes) {
     return Buffer.from(bytes).toString('base64url');
 }
 
+/** Sign a licence payload object with the TEST-ONLY private key and return the token (payload segment + signature segment). Test helper. */
 async function signToken(payloadObj) {
     const segment = b64url(new TextEncoder().encode(JSON.stringify(payloadObj)));
     const key = await globalThis.crypto.subtle.importKey(

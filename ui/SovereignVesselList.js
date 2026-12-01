@@ -7,6 +7,7 @@
 import { getAllVessels } from '../core/db.js';
 
 class SovereignVesselList extends HTMLElement {
+    /** Create the vessel list: attach the open shadow root and start with empty vessel and decrypted-vessel lists. */
     constructor() {
         super();
         this.attachShadow({ mode: 'open' });
@@ -14,12 +15,14 @@ class SovereignVesselList extends HTMLElement {
         this.decryptedVessels = [];
     }
 
+    /** Component connected: refresh the list, and refresh again on every sovereign-vessel-added window event. */
     connectedCallback() {
         this.refresh();
         // Listen for global refresh signals
         window.addEventListener('sovereign-vessel-added', () => this.refresh());
     }
 
+    /** Refresh the list: load all vessels from storage, decrypt them, and render; errors are logged to the console. */
     async refresh() {
         try {
             this.vessels = await getAllVessels();
@@ -30,6 +33,7 @@ class SovereignVesselList extends HTMLElement {
         }
     }
 
+    /** Decrypt every loaded vessel with the page-provided window.decryptVessel function when present; vessels stay with null decrypted content when no decryptor is available. */
     async decryptAllVessels() {
         this.decryptedVessels = [];
         
@@ -50,6 +54,7 @@ class SovereignVesselList extends HTMLElement {
         }
     }
 
+    /** Delete a vessel by id through the page-provided window.handleDeleteVessel function when present; otherwise does nothing. */
     handleDelete(vesselId) {
         const deleteFunc = window.handleDeleteVessel;
         if (deleteFunc) {
@@ -57,6 +62,7 @@ class SovereignVesselList extends HTMLElement {
         }
     }
 
+    /** Return the display colour for a vessel type (task, note, habit, ledger, tracker), or grey for unknown types. */
     getTypeColor(type) {
         const colors = {
             task: '#10b981',
@@ -68,6 +74,7 @@ class SovereignVesselList extends HTMLElement {
         return colors[type] || '#6b7280';
     }
 
+    /** Return the display icon for a vessel type (task, note, habit, ledger, tracker), or the package icon for unknown types. */
     getTypeIcon(type) {
         const icons = {
             task: '✓',
@@ -79,6 +86,7 @@ class SovereignVesselList extends HTMLElement {
         return icons[type] || '📦';
     }
 
+    /** Render one vessel's decrypted content by type (task status, note text, habit streak, ledger amount, tracker value); vessels without decrypted content render an Encrypted Content placeholder. */
     renderVesselContent(vessel) {
         if (!vessel.decrypted) {
             return '<div style="opacity: 0.5; font-size: 0.8rem;">Encrypted Content</div>';
@@ -133,6 +141,7 @@ class SovereignVesselList extends HTMLElement {
         }
     }
 
+    /** Render the vessel list into the shadow root: the on-device count, an empty state when there are none, and one card per decrypted vessel with its type colour, icon, content and footer. */
     render() {
         this.shadowRoot.innerHTML = `
             <style>

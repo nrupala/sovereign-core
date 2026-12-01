@@ -19,6 +19,7 @@ import { generateECDHKeyPair, importPublicKey, deriveSharedSecret, hkdf } from '
 
 const ROOT_INFO = 'SovereignRatchetRK';
 
+/** Normalize a buffer-like value (Uint8Array, ArrayBuffer, or plain array) to a Uint8Array; returns an empty array for anything else. */
 function ab2u8(buf) {
     if (buf instanceof Uint8Array) return buf;
     if (buf instanceof ArrayBuffer) return new Uint8Array(buf);
@@ -26,6 +27,7 @@ function ab2u8(buf) {
     return new Uint8Array(0);
 }
 
+/** Concatenate two Uint8Arrays into a new array, a followed by b. */
 function u8cat(a, b) {
     const out = new Uint8Array(a.length + b.length);
     out.set(a, 0);
@@ -33,6 +35,7 @@ function u8cat(a, b) {
     return out;
 }
 
+/** Compute HMAC-SHA-256 of a single byte under the given key bytes and return the MAC as a Uint8Array. The chain-KDF primitive behind kdfCK. */
 async function hmacByte(keyBytes, byte) {
     const key = await crypto.subtle.importKey(
         'raw', keyBytes, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']
@@ -55,6 +58,7 @@ async function kdfRK(rootKey, dhOutput) {
     return { rootKey: bytes.slice(0, 32), chainKey: bytes.slice(32, 64) };
 }
 
+/** AES-GCM-encrypt plaintext bytes under a message key with a fresh random 12-byte IV; returns { ciphertext, iv }. */
 async function aesEncrypt(messageKey, plaintextBytes) {
     const iv = crypto.getRandomValues(new Uint8Array(12));
     const key = await crypto.subtle.importKey(
@@ -64,6 +68,7 @@ async function aesEncrypt(messageKey, plaintextBytes) {
     return { ciphertext: new Uint8Array(ct), iv };
 }
 
+/** AES-GCM-decrypt ciphertext bytes under a message key with the given IV; returns the plaintext bytes. */
 async function aesDecrypt(messageKey, ciphertextBytes, ivBytes) {
     const key = await crypto.subtle.importKey(
         'raw', messageKey, { name: 'AES-GCM' }, false, ['decrypt']
@@ -72,20 +77,24 @@ async function aesDecrypt(messageKey, ciphertextBytes, ivBytes) {
     return new Uint8Array(pt);
 }
 
+/** Generate a fresh ECDH P-256 key pair for a DH ratchet step. Delegates to generateECDHKeyPair in core/crypto.js. */
 export async function generateDH() {
     return generateECDHKeyPair();
 }
 
+/** Export a DH public key to its raw P-256 point bytes (the wire format carried in message headers). */
 export async function encodePK(publicKey) {
     return crypto.subtle.exportKey('raw', publicKey);
 }
 
+/** Import raw P-256 point bytes back into a DH public CryptoKey. */
 export async function decodePK(rawBytes) {
     const bytes = ab2u8(rawBytes);
     return importPublicKey(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
 }
 
 export class RatchetState {
+    /** Create an empty ratchet state: no DH keys, root key or chains, zeroed counters, and an empty skipped-message-key map. Initialise via initAsAlice or initAsBob. */
     constructor() {
         this.DHs = null;        // own keypair { publicKey, privateKey }
         this.DHr = null;        // remote public CryptoKey
@@ -99,6 +108,7 @@ export class RatchetState {
         this.MKSKIPPED = new Map(); // "dhRawHex:n" -> messageKey
     }
 
+    /** Return the value unchanged when it is a CryptoKey, otherwise null. Despite the name and comment, this helper performs no raw-byte conversion — see the fix record flag. */
     _rawOf(publicKeyOrRaw) {
         // Accept CryptoKey or raw bytes; return { cryptoKeyOrKeyPair, rawBytes }
         if (publicKeyOrRaw instanceof CryptoKey) return publicKeyOrRaw;
@@ -143,6 +153,7 @@ export class RatchetState {
         this.Ns = 0; this.Nr = 0; this.PN = 0;
     }
 
+    /** Encrypt one message on the sending chain: advance the chain key via KDF_CK, build the header { dh, n, pn } from the current DH public key and counters, AES-GCM-encrypt under the message key, and return { header, ciphertext, iv }. Throws when the sending chain is not initialised. */
     async ratchetEncrypt(plaintext) {
         if (!this.CKs) throw new Error('Ratchet: sending chain not initialized');
         const pt = typeof plaintext === 'string'
@@ -188,6 +199,7 @@ export class RatchetState {
         this.DHs = newPair;
     }
 
+    /** Try to decrypt a message with a stored skipped message key for its header (sender DH key + message number): removes and uses that key when present, otherwise returns null. */
     async _trySkipped(header, ciphertextBytes, ivBytes) {
         const hex = Array.from(header.dh).map(b => b.toString(16).padStart(2, '0')).join('');
         const key = `${hex}:${header.n}`;
@@ -197,6 +209,7 @@ export class RatchetState {
         return aesDecrypt(mk, ciphertextBytes, ivBytes);
     }
 
+    /** Advance the receiving chain up to (not including) message number `until` for the given remote DH key, storing each skipped message key (capped at 256 entries, oldest evicted). */
     async _skipKeys(remoteRaw, until) {
         if (!this.CKr) return;
         const hex = Array.from(remoteRaw).map(b => b.toString(16).padStart(2, '0')).join('');
@@ -212,6 +225,7 @@ export class RatchetState {
         }
     }
 
+    /** Decrypt one ratchet message: use a skipped key when one matches, otherwise run the DH ratchet step on a new sender key (stashing skipped keys first), advance the receiving chain, and AES-GCM-decrypt under the message key. */
     async ratchetDecrypt(header, ciphertext, iv) {
         const ctBytes = ab2u8(ciphertext);
         const ivBytes = ab2u8(iv);

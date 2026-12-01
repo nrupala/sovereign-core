@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Nrupal Akolkar. SPDX-License-Identifier: MIT
 export const COMPANION_MIND = { name: "Sovereign Helper", version: "2.0", capabilities: ["Task Routing", "Note Creation", "Ledger Support", "Habit Tracking", "Metadata Audit"] };
 
+/** Parse a companion command into an intent: CREATE_TASK, CREATE_NOTE, CREATE_HABIT, LOG_EXPENSE (with amount and description), SECURITY_AUDIT, or UNKNOWN with usage help. */
 export async function parseSovereignIntent(input) {
     const text = input.toLowerCase();
     if (text.match(/^(add\s*)?task\s+(.+)/i) || text.match(/todo|remind/i)) {
@@ -22,6 +23,7 @@ export async function parseSovereignIntent(input) {
     return { intent: "UNKNOWN", payload: "Try: \"Task [title]\", \"Note [text]\", \"Habit [name]\", \"Expense 20 for lunch\"" };
 }
 
+/** Run the companion security audit: count the vault's vessels and report Protected when at least one exists (Vulnerable (Empty Vault) otherwise), with a vessel-count recommendation. */
 export async function performSecurityAudit() {
     const { getAllVessels } = await import('./db.js');
     const vessels = await getAllVessels();
@@ -32,6 +34,7 @@ export async function performSecurityAudit() {
     };
 }
 
+/** Save a companion memory as a new encrypted companion_memory vessel under the given key and return the new vessel id. */
 export async function saveCompanionMemory(key, memoryText) {
     const { createHollowVessel } = await import('./crypto.js');
     const { saveVessel } = await import('./db.js');

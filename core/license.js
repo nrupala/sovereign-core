@@ -46,6 +46,7 @@ const SETTING_KEY = 'license';
 const KID_RE = /^[0-9a-f]{32}$/i;
 
 const _publicKeyCache = new Map();
+/** Import (once per key x-coordinate, cached) the ECDSA P-256 public key used to verify licence tokens, and return the import promise. */
 function _publicKey(jwk) {
     const cacheKey = jwk && jwk.x;
     if (!_publicKeyCache.has(cacheKey)) {
@@ -58,6 +59,7 @@ function _publicKey(jwk) {
     return _publicKeyCache.get(cacheKey);
 }
 
+/** Decode one base64url segment to bytes, restoring padding; throws on non-base64 input — callers catch. */
 function _b64urlToBytes(segment) {
     const b64 = segment.replace(/-/g, '+').replace(/_/g, '/');
     const padded = b64 + '='.repeat((4 - (b64.length % 4)) % 4);
@@ -101,6 +103,7 @@ export async function verifyLicenseToken(token, publicJwk = LICENSE_PUBLIC_JWK) 
 
 /* ── Storage (per-app settings, via core/db.js) ── */
 
+/** Return the stored licence token text from the app settings, or null when none is stored. */
 export async function getStoredLicense() {
     const value = await getSetting(SETTING_KEY);
     return (typeof value === 'string' && value) ? value : null;
@@ -114,10 +117,12 @@ export async function storeLicense(token) {
     return true;
 }
 
+/** Clear the stored licence by setting the licence setting to null. */
 export async function clearLicense() {
     await setSetting(SETTING_KEY, null);
 }
 
+/** Return true when a stored licence token exists and currently verifies. */
 export async function hasValidLicense() {
     const token = await getStoredLicense();
     if (!token) return false;

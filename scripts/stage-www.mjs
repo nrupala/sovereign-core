@@ -30,6 +30,7 @@ const DIRS = ['ui'];
 
 // core/ is runtime surface except its test files.
 const DIRS_FILTERED = ['core'];
+/** The copy filter for the core directory: skip test files (names ending in .test.js) when staging the www tree. */
 const skip = (src) => src.endsWith('.test.js');
 
 rmSync(out, { recursive: true, force: true });

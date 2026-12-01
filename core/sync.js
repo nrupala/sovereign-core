@@ -7,6 +7,7 @@
 import { RatchetState, generateDH, encodePK } from './double-ratchet.js';
 
 export class SovereignSyncBus extends EventTarget {
+    /** Create a disconnected sync bus: no peers, no per-peer ratchet sessions, a zeroed 32-byte vault secret placeholder, and no socket. */
     constructor() {
         super();
         this.status = "Disconnected";
@@ -69,11 +70,13 @@ export class SovereignSyncBus extends EventTarget {
         }
     }
 
+    /** Announce presence: add the JID to the peer set and dispatch a presence event marking it online. */
     _announcePresence(jid) {
         this.peers.add(jid);
         this.dispatchEvent(new CustomEvent('presence', { detail: { jid, status: 'online' } }));
     }
 
+    /** Handle an outgoing stanza in mock mode: log it and dispatch a stanza-sent event after 100 ms. */
     async _handleOutgoing(stanza) {
         console.log("SyncBus Outgoing:", stanza);
         setTimeout(() => {
@@ -172,6 +175,7 @@ export class SovereignSyncBus extends EventTarget {
         this.ws.send(stanza);
     }
 
+    /** Broadcast a vessel-change signal stanza for the given vessel id to all peers over the socket; does nothing while offline or disconnected. */
     async broadcastSignal(vesselId) {
         if (!this.ws || this.status === "Disconnected") return;
         const stanza = `<message to="all@sovereign.vault" type="headline"><hollow xmlns="vault:sovereign:hollow" id="${vesselId}" /></message>`;
@@ -179,6 +183,7 @@ export class SovereignSyncBus extends EventTarget {
         this.ws.send(stanza);
     }
 
+    /** The number of peers currently in the peer set. */
     get peerCount() { return this.peers.size; }
 }
 

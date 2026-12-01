@@ -10,6 +10,7 @@ function log(level, msg, err) {
     else console.log('[Scrubber]', msg);
 }
 
+/** Inspect a file's metadata: dispatch JPEG files to the EXIF inspector and vCard files to the vCard inspector; any other file gets a basic type, size and modified-time report. */
 export async function inspectMetadata(fileBlob) {
     if (fileBlob.type === 'image/jpeg') {
         return await inspectJPEGMetadata(fileBlob);
@@ -24,6 +25,7 @@ export async function inspectMetadata(fileBlob) {
     };
 }
 
+/** Inspect a JPEG file's segment list for EXIF/XMP (APP1) metadata, bounds-checking every segment; returns an error report for non-JPEG or unreadable input. */
 async function inspectJPEGMetadata(fileBlob) {
     try {
         const buffer = await fileBlob.arrayBuffer();
@@ -60,6 +62,7 @@ async function inspectJPEGMetadata(fileBlob) {
     }
 }
 
+/** Scrub a file's metadata: dispatch JPEG files to the JPEG metadata remover and vCard files to the vCard scrubber; any other file is returned unchanged. */
 export async function scrubMetadata(fileBlob) {
     if (fileBlob.type === 'image/jpeg') {
         return await stripJPEGMetadata(fileBlob);
@@ -70,6 +73,7 @@ export async function scrubMetadata(fileBlob) {
     return fileBlob;
 }
 
+/** Remove JPEG metadata: rebuild the file keeping the SOI marker and all non-APPn segments, dropping every APPn segment (EXIF/XMP and friends); on invalid or truncated input, returns the original file or the safely rebuilt prefix. */
 async function stripJPEGMetadata(fileBlob) {
     try {
         const buffer = await fileBlob.arrayBuffer();
@@ -134,6 +138,7 @@ async function stripJPEGMetadata(fileBlob) {
 
 // ── VCard (.vcf) Parser & Scrubber ──────────────────────────────────────
 
+/** Parse vCard text into property records ({ name, params, value, raw }), unfolding continuation lines first. */
 function parseVCard(vcardText) {
     const lines = vcardText.split(/\r?\n/);
     const fields = [];
@@ -150,6 +155,7 @@ function parseVCard(vcardText) {
     return fields.filter(f => f !== null);
 }
 
+/** Parse one vCard property line into { name, params, value, raw }: the name is uppercased, parameters split on semicolons; returns null when the line has no colon. */
 function parseVCardProperty(line) {
     const colonIndex = line.indexOf(':');
     if (colonIndex === -1) return null;
@@ -159,6 +165,7 @@ function parseVCardProperty(line) {
     return { name: parts[0].toUpperCase(), params: parts.slice(1), value, raw: line };
 }
 
+/** Inspect a vCard file's fields, classifying each as safe, sensitive or other (values truncated to 40 characters), with a scrubbing recommendation when sensitive fields are present. */
 async function inspectVCardMetadata(fileBlob) {
     try {
         const text = await fileBlob.text();
@@ -183,6 +190,7 @@ async function inspectVCardMetadata(fileBlob) {
     }
 }
 
+/** Scrub a vCard file: keep only the allow-listed fields (default BEGIN, END, VERSION, FN, N, TEL, EMAIL, ORG, TITLE) and return a new vCard Blob; on failure returns the original file. */
 async function scrubVCard(fileBlob, fieldsToKeep = ['BEGIN', 'END', 'VERSION', 'FN', 'N', 'TEL', 'EMAIL', 'ORG', 'TITLE']) {
     try {
         const text = await fileBlob.text();

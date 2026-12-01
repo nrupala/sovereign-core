@@ -74,11 +74,13 @@ function fakeEnv() {
   };
 }
 
+/** Build a Stripe webhook signature header for a body: HMAC-SHA256 over `timestamp.body` with the given secret, formatted as `t=<ts>,v1=<hex>`. Test helper. */
 function stripeHeader(rawBody, secret, ts) {
   const v1 = createHmac("sha256", secret).update(`${ts}.${rawBody}`).digest("hex");
   return `t=${ts},v1=${v1}`;
 }
 
+/** Build a POST Request to the fake billing webhook endpoint carrying the body and its Stripe signature header. Test helper. */
 function webhookRequest(rawBody, secret = WEBHOOK_SECRET, ts = Math.floor(Date.now() / 1000)) {
   return new Request("https://billing.example/billing/webhook", {
     method: "POST",
@@ -87,6 +89,7 @@ function webhookRequest(rawBody, secret = WEBHOOK_SECRET, ts = Math.floor(Date.n
   });
 }
 
+/** Serialize a Stripe event envelope ({ id, type, data: { object } }) to a JSON body. Test helper. */
 function eventBody(type, object) {
   return JSON.stringify({ id: "evt_test", type, data: { object } });
 }

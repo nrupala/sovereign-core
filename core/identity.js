@@ -6,6 +6,7 @@
  */
 
 class SovereignIdentity {
+    /** Create a locked identity: no master key and no salt held. */
     constructor() {
         this._masterKey = null;
         this._salt = null;
@@ -35,15 +36,18 @@ class SovereignIdentity {
         return crypto.getRandomValues(new Uint8Array(16));
     }
 
+    /** The session master key. Throws `Vault Locked.` when no key is held (before authentication or after lock). */
     get masterKey() {
         if (!this._masterKey) throw new Error("Vault Locked.");
         return this._masterKey;
     }
 
+    /** The vault salt stored at authentication time, or null when none is held. */
     get salt() {
         return this._salt;
     }
 
+    /** Lock the identity: drop the master key and salt references and log the wipe. */
     lock() {
         this._masterKey = null;
         this._salt = null;

@@ -18,26 +18,31 @@ const NS_CLIENT = 'jabber:client';
 
 /* ---------------- XMPP stanza codec ---------------- */
 
+/** Build the XMPP stream-opening stanza (RFC 6120 framing) addressed to the given host, with the client and stream namespaces declared. */
 export function buildStreamOpen(toHost) {
     return `<?xml version="1.0"?>` +
         `<stream:stream xmlns="${NS_CLIENT}" xmlns:stream="${NS_STREAM}" ` +
         `to="${esc(toHost)}" version="1.0" xml:lang="en" xmlns:xml="http://www.w3.org/XML/1998/namespace">`;
 }
 
+/** Build a SASL PLAIN auth stanza: base64 of `jid NUL jid NUL password` over the raw UTF-8 bytes. */
 export function buildAuthPlain(jid, password) {
     const token = btoaCompat(`${jid}\u0000${jid}\u0000${password}`);
     return `<auth xmlns="urn:ietf:params:xml:ns:xmpp-sasl" mechanism="PLAIN">${token}</auth>`;
 }
 
+/** Build the resource-binding IQ stanza requesting the given resource name. */
 export function buildBind(resource) {
     return `<iq type="set" id="bind_1"><bind xmlns="urn:ietf:params:xml:ns:xmpp-bind">` +
         `<resource>${esc(resource)}</resource></bind></iq>`;
 }
 
+/** Build a presence stanza announcing the given JID. */
 export function buildPresence(jid) {
     return `<presence from="${esc(jid)}"/>`;
 }
 
+/** Build a message stanza to a peer: carries the escaped JSON signal payload in the sovereign signal element when one is given, plus the body element when a body is given. */
 export function buildMessage({ to, from, type = 'chat', body, signal }) {
     const payload = signal
         ? `<signal xmlns="${SIGNAL_XMLNS}">${esc(JSON.stringify(signal))}</signal>`

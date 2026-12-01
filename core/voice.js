@@ -5,6 +5,7 @@
  */
 
 export class VoiceEngine extends EventTarget {
+    /** Create a voice engine: not listening, no transcript, and recognition initialised immediately. */
     constructor() {
         super();
         this.isListening = false;
@@ -13,6 +14,7 @@ export class VoiceEngine extends EventTarget {
         this._init();
     }
 
+    /** Initialise speech recognition when the browser provides it (SpeechRecognition or its webkit prefix): single utterance, no interim results, en-US; wire result, error and end handlers. Logs a warning when unsupported. */
     _init() {
         const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
         if (!SR) {
@@ -42,6 +44,7 @@ export class VoiceEngine extends EventTarget {
         };
     }
 
+    /** Parse a spoken transcript into the same intent shape as the companion parser: CREATE_TASK, CREATE_NOTE, CREATE_HABIT, LOG_EXPENSE, SECURITY_AUDIT, or UNKNOWN with usage help. */
     _parseIntent(text) {
         const t = text.toLowerCase();
         if (t.match(/^(add\s*)?task\s+(.+)/i)) {
@@ -63,6 +66,7 @@ export class VoiceEngine extends EventTarget {
         return { intent: 'UNKNOWN', payload: `Try: "Task [title]", "Note [text]", "Habit [name]", "Expense 20 for lunch"` };
     }
 
+    /** Start listening: start the recognizer and mark listening; returns false when recognition is unsupported or starting throws. */
     start() {
         if (!this.recognition) return false;
         try {
@@ -74,12 +78,14 @@ export class VoiceEngine extends EventTarget {
         }
     }
 
+    /** Stop listening: stop the recognizer when present and clear the listening flag. */
     stop() {
         if (!this.recognition) return;
         this.recognition.stop();
         this.isListening = false;
     }
 
+    /** Whether the browser provides speech recognition (SpeechRecognition or its webkit prefix). */
     get isSupported() {
         return !!(window.SpeechRecognition || window.webkitSpeechRecognition);
     }

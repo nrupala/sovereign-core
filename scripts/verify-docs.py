@@ -26,6 +26,7 @@ REQUIRED_MANIFEST_KEYS = ["version", "generated_from", "pages"]
 
 
 def verify():
+    """Verify the built docs site: required pages exist and are at least 1 KB, required assets exist, the manifest is valid JSON with the required keys and page list, and the required source Markdown files exist and are at least 500 bytes. Returns the list of errors found."""
     errors = []
 
     # Check output directory exists

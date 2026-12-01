@@ -6,6 +6,7 @@
  */
 
 class SovereignApp extends HTMLElement {
+    /** Create the app component: attach the open shadow root and initialise vault, item, calendar, settings, theme, auth, intelligence and companion state, including the built-in journal prompt list. */
     constructor() {
         super();
         this._shadow = this.attachShadow({ mode: 'open' });
@@ -62,6 +63,7 @@ class SovereignApp extends HTMLElement {
         ];
     }
 
+    /** Component connected: render the shell, bind events, default the auth screen to unlock mode, and load the vault list. */
     async connectedCallback() {
         this._render();
         this._bind();
@@ -70,9 +72,12 @@ class SovereignApp extends HTMLElement {
     }
 
     /* ── Utility ── */
+    /** Escape a value for HTML interpolation by round-tripping it through a div's textContent. */
     _esc(s) { const d = document.createElement('div'); d.textContent = s || ''; return d.innerHTML; }
+    /** Log an app message at error or warn level, prefixed with [App]; other levels are silent. */
     _log(level, msg, err) { if (level === 'error') console.error('[App]', msg, err || ''); else if (level === 'warn') console.warn('[App]', msg, err || ''); }
 
+    /** Return the five built-in theme definitions (Dark, Light, Sepia, Deep Blue, AMOLED) with their background, surface and text colours. */
     _themes() {
         return [
             { bg: '#0a0a0a', s1: '#141414', s2: '#1e1e1e', t1: '#e5e5e5', t2: '#a3a3a3', n: 'Dark' },
@@ -83,6 +88,7 @@ class SovereignApp extends HTMLElement {
         ];
     }
 
+    /** Apply the theme at the given index: set the --bg, --s1, --s2, --t1 and --t2 CSS variables from its definition. */
     _applyTheme(idx) {
         const t = this._themes()[idx];
         this.style.setProperty('--bg', t.bg); this.style.setProperty('--s1', t.s1);
@@ -91,6 +97,7 @@ class SovereignApp extends HTMLElement {
     }
 
     /* ── Vault Management ── */
+    /** Load the vault list from storage into the auth screen's vault picker; shows `No vaults yet` when empty. */
     async _loadVaultList() {
         try {
             const { initSovereignDB, getAllVaults } = await import('../core/db.js');
@@ -106,6 +113,7 @@ class SovereignApp extends HTMLElement {
         } catch (err) { this._log('warn', 'Vault list load failed:', err); }
     }
 
+    /** Switch the auth screen between unlock, create and delete modes: relabel the password field and submit button, show the vault-name field only for create, hide the vault picker only for create, clear inputs and errors, and mark the active mode tab. */
     _setAuthMode(mode) {
         this._authMode = mode;
         const el = this._shadow.getElementById('auth-mode');
@@ -127,6 +135,7 @@ class SovereignApp extends HTMLElement {
         });
     }
 
+    /** Handle the auth submit for the current mode. Create: enforce the licence gate, reject duplicate names, create the vault with a fresh salt and verifier. Unlock: verify the password against the verifier (legacy no-verifier vaults go through the legacy unlock and migration path). Delete: verify, then delete the vault. On success, load settings, items, intelligence and companion, and show the app. */
     async _handleAuth() {
         const pw = this._shadow.getElementById('auth-pw')?.value.trim();
         if (!pw) return this._authErr('Password required');
@@ -239,6 +248,7 @@ class SovereignApp extends HTMLElement {
     }
 
     /* ── Legacy Vault Unlock (old format without verifier) ── */
+    /** Try to unlock a legacy vault that has no verifier: derive the key and test-decrypt the first vessel; an empty vault counts as a match. Returns false on any decryption failure. */
     async _tryLegacyUnlock(password, salt, vault) {
         try {
             const { deriveKey, encryptData, decryptData } = await import('../core/crypto.js');
@@ -269,6 +279,7 @@ class SovereignApp extends HTMLElement {
     }
 
     /* ── Migrate Legacy Vault to New Format ── */
+    /** Migrate a legacy vault to the verifier format: create and store a verifier, test-decrypt every vessel and log the counts, re-encrypt stored habit check-ins under the vault key, and mark the vault version. Returns a result object with success, the log name, and verified/failed counts. */
     async _migrateVault(vault, password, salt) {
         const logFile = `vault-migration-${vault.id}-${Date.now()}.log`;
         const log = [];
@@ -340,9 +351,11 @@ class SovereignApp extends HTMLElement {
     }
 
 
+    /** Show an auth message (or clear it, when empty) in the auth screen's error line. */
     _authErr(msg) { const el = this._shadow.getElementById('auth-err'); if (el) el.textContent = msg; }
 
     /* ── Licence / Activation ── */
+    /** Show the licence activation box on the auth screen and focus its key input. */
     _showActivation() {
         const box = this._shadow.getElementById('license-box');
         if (box) box.style.display = 'block';
@@ -350,6 +363,7 @@ class SovereignApp extends HTMLElement {
         if (inp) inp.focus();
     }
 
+    /** Activate a licence from the given input: verify and store the token, report the outcome in the given message element, hide the activation box and refresh the licence status on success. */
     async _activateLicense(inputId, msgId) {
         const setMsg = (t) => { const m = this._shadow.getElementById(msgId); if (m) m.textContent = t; };
         try {
@@ -369,6 +383,7 @@ class SovereignApp extends HTMLElement {
         } catch (e) { this._log('error', 'Activation failed:', e); setMsg('Activation error: ' + e.message); }
     }
 
+    /** Refresh the licence status label from hasValidLicense: Licensed or Not licensed. */
     async _refreshLicenseUI() {
         try {
             const { hasValidLicense } = await import('../core/license.js');
@@ -377,6 +392,7 @@ class SovereignApp extends HTMLElement {
         } catch (e) { this._log('warn', 'Licence status load failed:', e); }
     }
 
+    /** Load the persisted app settings (history limit, retention days, auto-archive) into memory; values come back parsed from getSetting, so no JSON parsing happens here. */
     async _loadSettings() {
         try {
             const { getSetting } = await import('../core/db.js');
@@ -391,6 +407,7 @@ class SovereignApp extends HTMLElement {
         } catch (err) { this._log('warn', 'Settings load failed:', err); }
     }
 
+    /** Load and decrypt every vessel into the in-memory item list, skipping (and counting) vessels this vault's key cannot read; then load habit check-ins, accepting the encrypted envelope, a plain object map, or the legacy text form. */
     async _loadItems() {
         try {
             const { getAllVessels, getSetting } = await import('../core/db.js');
@@ -440,6 +457,7 @@ class SovereignApp extends HTMLElement {
         } catch (err) { this._log('error', 'Load items failed:', err); }
     }
 
+    /** Initialise the intelligence engine over the loaded items, compute its smart prompts, and render them. */
     async _initIntelligence() {
         try {
             const { IntelligenceEngine } = await import('../core/intelligence.js');
@@ -450,6 +468,7 @@ class SovereignApp extends HTMLElement {
         } catch (err) { this._log('warn', 'Intelligence init failed:', err); }
     }
 
+    /** Render the current smart prompts into the prompts container, each with a dismiss button; does nothing when there are no prompts. */
     _renderPrompts() {
         const container = this._shadow.getElementById('smart-prompts');
         if (!container || !this._prompts.length) return;
@@ -458,6 +477,7 @@ class SovereignApp extends HTMLElement {
         ).join('');
     }
 
+    /** Initialise the companion after unlock: set its vault key, load its stored state, restore the saved personality, and post the greeting, any mood check-in, time-of-day prompts and the Monday weekly summary to the chat. */
     async _initCompanion() {
         try {
             const { CompanionEngine } = await import('../core/companion-engine.js');
@@ -516,6 +536,7 @@ class SovereignApp extends HTMLElement {
     }
 
     /* ── CRUD ── */
+    /** Seal a new item: encrypt it as a vessel under the vault key, save it under a vault-scoped id, reload items, and re-render the current tab. */
     async _seal(type, payload, tags = [], priority = 'medium', color = 'none', isFlagged = false) {
         try {
             const { createVessel } = await import('../core/crypto.js');

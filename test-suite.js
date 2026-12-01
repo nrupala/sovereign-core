@@ -15,6 +15,7 @@ const ROOT = join(__dirname);
 
 let passed = 0, failed = 0, total = 0;
 
+/** Run one named check: count it, run the function, and log a pass or a failure with the error message. Suite helper. */
 function test(name, fn) {
     total++;
     try {
@@ -27,6 +28,7 @@ function test(name, fn) {
     }
 }
 
+/** Throw when the condition is false, with the given message or a default. Suite helper. */
 function assert(cond, msg) { if (!cond) throw new Error(msg || 'Assertion failed'); }
 
 console.log('\n🧪 Sovereign Core v2.0 - Test Suite\n');

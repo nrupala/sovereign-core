@@ -84,11 +84,13 @@ export const PERSONALITIES = {
 };
 
 export class PersonalityEngine {
+    /** Create a personality engine set to the focus personality, not yet loaded from storage. */
     constructor() {
         this._current = 'focus';
         this._loaded = false;
     }
 
+    /** Select the current personality by key when it exists in PERSONALITIES; unknown keys leave the selection unchanged. */
     set(personality) {
         if (PERSONALITIES[personality]) {
             this._current = personality;
@@ -96,35 +98,49 @@ export class PersonalityEngine {
         }
     }
 
+    /** Return the current personality definition, falling back to focus. */
     get() {
         return PERSONALITIES[this._current] || PERSONALITIES.focus;
     }
 
+    /** The current personality's display name. */
     get name() { return this.get().name; }
+    /** The current personality's emoji. */
     get emoji() { return this.get().emoji; }
+    /** The current personality's accent colour. */
     get accent() { return this.get().accent; }
 
+    /** Return a random greeting line from the current personality. */
     greeting() {
         const p = this.get();
         return p.greeting[Math.floor(Math.random() * p.greeting.length)];
     }
 
+    /** Return the current personality's empty-state line for an item type, or a generic line for unknown types. */
     empty(type) {
         return this.get().empty[type] || 'Nothing here yet.';
     }
 
+    /** Return the current personality's companion line for a situation key, or an empty value when it has none. */
     companion(type) {
         return this.get().companion[type] || '';
     }
 
+    /** The current personality's main prompt line. */
     prompt() { return this.get().prompt; }
+    /** The current personality's quick-chip label. */
     chip() { return this.get().chip; }
+    /** The current personality's pending-items nudge line, with {count} replaced by the given count. */
     nudge(count) { return this.get().nudge.replace('{count}', count); }
+    /** The current personality's save-button label. */
     save() { return this.get().save; }
+    /** The current personality's delete-button label. */
     delete() { return this.get().delete; }
+    /** The current personality's add-button label. */
     add() { return this.get().add; }
 
     // Apply personality CSS variables to the app
+    /** Apply the current personality to an element: set its --personality-accent CSS variable to the personality's accent colour. */
     applyStyles(element) {
         const p = this.get();
         element.style.setProperty('--personality-accent', p.accent);

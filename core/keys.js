@@ -38,20 +38,24 @@ const CHECKSUM_BYTES = 2;
 
 /* ── byte helpers (envelopes are JSON-safe: plain arrays, as db.js stores) ── */
 
+/** Convert a buffer or Uint8Array to a plain array of byte values (the JSON-safe envelope form). */
 function bytesToArray(buf) {
     return Array.from(buf instanceof Uint8Array ? buf : new Uint8Array(buf));
 }
 
+/** Convert a plain array of byte values back to a Uint8Array. */
 function arrayToBytes(arr) {
     return new Uint8Array(arr);
 }
 
+/** Wrap (AES-GCM-encrypt) raw DEK bytes under a KEK with a fresh random 12-byte IV; returns { ciphertext, iv } as plain arrays. */
 async function wrapDEK(kek, dekBytes) {
     const iv = crypto.getRandomValues(new Uint8Array(12));
     const ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, kek, dekBytes);
     return { ciphertext: bytesToArray(ct), iv: bytesToArray(iv) };
 }
 
+/** Unwrap DEK bytes with a KEK: AES-GCM-decrypt the wrap and return the raw bytes, or null when the wrap is missing or authentication fails — fail closed. */
 async function unwrapDEKBytesWithKEK(kek, wrap) {
     if (!wrap || !wrap.ciphertext || !wrap.iv) return null;
     try {
@@ -66,23 +70,27 @@ async function unwrapDEKBytesWithKEK(kek, wrap) {
     }
 }
 
+/** Import raw DEK bytes as a non-extractable AES-GCM 256-bit CryptoKey for encrypt and decrypt. */
 async function importDEK(dekBytes) {
     return crypto.subtle.importKey(
         "raw", dekBytes, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]
     );
 }
 
+/** Derive the password KEK from a password and salt. Delegates to deriveKey in core/crypto.js (PBKDF2-HMAC-SHA256, 600,000 iterations). */
 async function passwordKEK(password, salt) {
     // Same derivation as v1 (crypto.js deriveKey): PBKDF2-HMAC-SHA256, 600k.
     return deriveKey(password, salt);
 }
 
+/** Import raw recovery-key bytes directly as the recovery KEK: a non-extractable AES-GCM 256-bit key (a uniformly random key needs no KDF). */
 async function recoveryKEK(recoveryKeyBytes) {
     return crypto.subtle.importKey(
         "raw", recoveryKeyBytes, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]
     );
 }
 
+/** Create the challenge-verifier for a password and salt (via createVerifier in core/crypto.js) and return it in plain-array envelope form. */
 async function makeVerifier(password, salt) {
     const v = await createVerifier(password, salt);
     return { ciphertext: bytesToArray(v.ciphertext), iv: bytesToArray(v.iv) };
@@ -92,6 +100,7 @@ async function makeVerifier(password, salt) {
 
 const B32_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
 
+/** Encode bytes as base32 text (alphabet A-Z2-7, no padding). */
 function base32Encode(bytes) {
     let out = '';
     let acc = 0, bits = 0;
@@ -107,6 +116,7 @@ function base32Encode(bytes) {
     return out;
 }
 
+/** Decode a base32 text (alphabet A-Z2-7) back to bytes; returns null on the first character outside the alphabet. */
 function base32Decode(str) {
     const bytes = [];
     let acc = 0, bits = 0;
@@ -123,6 +133,7 @@ function base32Decode(str) {
     return new Uint8Array(bytes);
 }
 
+/** Return the checksum for key bytes: the first 2 bytes of their SHA-256 digest. */
 async function checksumOf(keyBytes) {
     const digest = await crypto.subtle.digest("SHA-256", keyBytes);
     return new Uint8Array(digest).slice(0, CHECKSUM_BYTES);
@@ -251,6 +262,7 @@ export async function unlockWithRecoveryKey(envelope, recoveryKeyText) {
     }
 }
 
+/** Re-wrap the DEK under a new password: derive the new password KEK with the envelope's existing salt, produce a fresh password wrap and verifier, and return the updated envelope. Internal helper for changePassword and recoverWithNewPassword. */
 async function rewrapForPassword(envelope, dekBytes, newPassword) {
     const salt = arrayToBytes(envelope.salt);
     const pwKEK = await passwordKEK(newPassword, salt);

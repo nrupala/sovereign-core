@@ -4,11 +4,15 @@ const MAX_BODY = 256 * 1024;
 const MAX_TTL = 7 * 24 * 60 * 60;
 const queueIdPattern = /^[A-Za-z0-9_-]{16,128}$/;
 
+/** Build a JSON response with the relay's fixed headers (no-store cache control and open CORS for authorization and content-type). */
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization,content-type', 'access-control-allow-methods': 'GET,POST,DELETE,OPTIONS' } });
+/** Hash a capability value with SHA-256 and return the hex digest. Only hashes are stored or compared, never the capability itself. */
 const capabilityHash = async value => { const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value)); return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join(''); };
+/** Extract the Bearer capability from a request's authorization header; returns an empty value when the header is absent or not a Bearer value. */
 const authCapability = request => { const value = request.headers.get('authorization') || ''; return value.startsWith('Bearer ') ? value.slice(7) : ''; };
 
 export class QueueMailbox extends DurableObject {
+  /** Create the queue mailbox Durable Object: bind the SQLite storage and create the queue table (capability hashes + expiry) and the messages table when missing. */
   constructor(ctx, env) {
     super(ctx, env);
     this.sql = ctx.storage.sql;
@@ -16,6 +20,7 @@ export class QueueMailbox extends DurableObject {
     this.sql.exec('CREATE TABLE IF NOT EXISTS messages (id TEXT PRIMARY KEY, body TEXT NOT NULL, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL);');
   }
 
+  /** Return true when the request's Bearer capability hashes to the stored hash for the given role (send or receive) and the queue has not expired; false on any mismatch, missing queue, or storage error. */
   async authorized(request, role) {
     try {
       const rows = [...this.sql.exec('SELECT send_hash, receive_hash, expires_at FROM queue LIMIT 1')];
@@ -31,6 +36,7 @@ export class QueueMailbox extends DurableObject {
     }
   }
 
+  /** Handle the mailbox's internal routes: create/replace the queue from posted capabilities (POST /v1/queue), accept an encrypted envelope from an authorized sender (POST /v1/queue/messages), list queued messages for an authorized receiver (GET), and delete one message for an authorized receiver (DELETE). */
   async handleInternal(request) {
     const url = new URL(request.url);
     if (request.method === 'POST' && url.pathname === '/v1/queue') {
@@ -72,6 +78,7 @@ export class QueueMailbox extends DurableObject {
     return json({ error: 'not found' }, 404);
   }
 
+  /** Durable Object fetch entry: answer CORS preflight, purge expired messages, and delegate to handleInternal. */
   async fetch(request) {
     if (request.method === 'OPTIONS') return json({}, 204);
     this.sql.exec('DELETE FROM messages WHERE expires_at <= ?', Date.now());

@@ -69,12 +69,14 @@ function kvStore(env) {
   };
 }
 
+/** Escape a value for safe interpolation into the claim pages' HTML: replaces &, <, >, double quote and single quote with HTML entities. */
 function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
   }[c]));
 }
 
+/** Render a complete claim page: fixed dark-themed HTML shell with the escaped title, the given body HTML, and the AIMLDS seller footer. */
 function page(title, bodyHtml) {
   return `<!doctype html>
 <html lang="en">
@@ -100,6 +102,7 @@ function page(title, bodyHtml) {
 </html>`;
 }
 
+/** Render the claim page that shows the buyer their licence token, with a copy button, activation steps, and a note when a copy was also emailed. */
 function claimTokenPage(licence, emailConfigured) {
   return page("Your licence key", `
     <h1>Sovereign Core — your licence key</h1>
@@ -116,6 +119,7 @@ function claimTokenPage(licence, emailConfigured) {
     ${emailConfigured ? "A copy was also sent to your email address." : ""}</p>`);
 }
 
+/** Render the claim page shown when the licence for the session has been revoked, with a support contact. */
 function claimRevokedPage() {
   return page("Licence revoked", `
     <h1>Sovereign Core</h1>
@@ -124,6 +128,7 @@ function claimRevokedPage() {
     <p class="muted">If you believe this is a mistake, contact support at info@aimlds.org.</p>`);
 }
 
+/** Render the claim page shown when the payment for the session did not complete, so no licence is active for it. */
 function claimFailedPage() {
   return page("Payment did not complete", `
     <h1>Sovereign Core</h1>
@@ -132,6 +137,7 @@ function claimFailedPage() {
     <p class="muted">If you believe this is a mistake, contact support at info@aimlds.org.</p>`);
 }
 
+/** Render the claim page shown while a payment is still processing and the licence key is not ready yet. */
 function claimProcessingPage() {
   return page("Payment processing", `
     <h1>Sovereign Core</h1>
@@ -175,6 +181,7 @@ async function sendLicenceEmail(env, licence, sessionId, origin) {
   }
 }
 
+/** Handle a Stripe webhook delivery: fail closed when STRIPE_WEBHOOK_SECRET is unset, verify the signature against that one secret only, then dispatch on event type — mint a licence for a fully qualifying checkout session, record a matching-but-unpaid session as pending, revoke on async payment failure or full refund, and ignore all other events. */
 async function handleWebhook(request, env, ctx) {
   const rawBody = await request.text();
   const sigHeader = request.headers.get("stripe-signature");
@@ -271,6 +278,7 @@ function expectedBinding(env) {
   return { paymentLink, amountTotal, currency };
 }
 
+/** Handle GET /claim: show the failed page when a payment failure is recorded for the session, the processing page when no licence record exists yet, the revoked page for a revoked licence, otherwise the page carrying the licence token. */
 async function handleClaim(url, env) {
   const sessionId = url.searchParams.get("session");
   if (!sessionId) {
@@ -321,6 +329,7 @@ function operatorGate(request, env) {
   return null; // authorized
 }
 
+/** Handle POST /internal/mint: pass the operator gate, read an optional note from the JSON body, issue an internal licence, and return its kid and token as JSON. */
 async function handleInternalMint(request, env) {
   const gate = operatorGate(request, env);
   if (gate) return gate;
@@ -339,6 +348,7 @@ async function handleInternalMint(request, env) {
   );
 }
 
+/** Handle POST /internal/revoke: pass the operator gate, read the kid from the JSON body, revoke that internal licence, and return the result (404 when nothing was revoked). */
 async function handleInternalRevoke(request, env) {
   const gate = operatorGate(request, env);
   if (gate) return gate;
@@ -354,6 +364,7 @@ async function handleInternalRevoke(request, env) {
 }
 
 export default {
+  /** Worker entry point: route /health, /billing/webhook, /internal/mint, /internal/revoke, /claim and /billing/blocklist to their handlers, 404 anything else, and turn handler errors into a 500 response. */
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     try {

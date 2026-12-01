@@ -82,12 +82,14 @@ export const STORE_METHODS = [
 
 /* ── trial engine: core/db.js (OPFS primary, IndexedDB fallback) ── */
 
+/** Return the trial engine's namespaced item id for an item: the vault id, an underscore, and the item id (the prefix core/db.js deleteVault cleans up by). */
 function fullItemId(vaultId, itemId) {
     // core/db.js namespaces vessels by vault prefix (its deleteVault
     // already removes every vessel whose id starts with `${vaultId}_`).
     return `${vaultId}_${itemId}`;
 }
 
+/** Normalize a trial-engine vessel row into the contract item shape: unprefixed id, blob as ArrayBuffer, iv as Uint8Array, and created/updated timestamps; returns null for a missing row. */
 function normalizeItem(vaultId, row) {
     if (!row) return null;
     const prefix = `${vaultId}_`;

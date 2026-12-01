@@ -9,25 +9,34 @@ import assert from 'node:assert/strict';
 // core/scrubber.test.js. With no navigator.storage.getDirectory, db.js
 // falls back to IndexedDB mode, which the shim serves.
 
+/** Create a fake IndexedDB request object with result, error and callback slots. Test shim. */
 function fakeRequest() {
     return { result: undefined, error: null, onsuccess: null, onerror: null };
 }
+/** Complete a fake IndexedDB request with a result on the next microtask, firing its onsuccess callback. Test shim. */
 function succeed(req, result) {
     req.result = result;
     Promise.resolve().then(() => { if (req.onsuccess) req.onsuccess(); });
 }
 class FakeObjectStore {
+    /** Create a fake object store keyed by the given key path, backed by a Map. Test shim. */
     constructor(keyPath) { this.keyPath = keyPath; this.records = new Map(); }
+    /** Fake get: return a request that succeeds with the record stored under the key, or undefined. Test shim. */
     get(key) { const r = fakeRequest(); succeed(r, this.records.get(key)); return r; }
+    /** Fake getAll: return a request that succeeds with every stored record. Test shim. */
     getAll() { const r = fakeRequest(); succeed(r, [...this.records.values()]); return r; }
+    /** Fake put: store the value under its key-path field and return a succeeding request. Test shim. */
     put(value) { const r = fakeRequest(); this.records.set(value[this.keyPath], value); succeed(r, undefined); return r; }
+    /** Fake delete: remove the record under the key and return a succeeding request. Test shim. */
     delete(key) { const r = fakeRequest(); this.records.delete(key); succeed(r, undefined); return r; }
 }
 class FakeDB {
+    /** Create a fake IndexedDB database with no stores. Test shim. */
     constructor() {
         this.stores = new Map();
         this.objectStoreNames = { contains: (n) => this.stores.has(n) };
     }
+    /** Fake createObjectStore: create a FakeObjectStore with the given key path, register it under the name, and return it. Test shim. */
     createObjectStore(name, { keyPath }) {
         const s = new FakeObjectStore(keyPath);
         this.stores.set(name, s);

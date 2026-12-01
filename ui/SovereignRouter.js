@@ -5,17 +5,20 @@
  */
 
 class SovereignRouter extends HTMLElement {
+    /** Create the router: attach the open shadow root and start with an empty route table. */
     constructor() {
         super();
         this.attachShadow({ mode: 'open' });
         this.routes = {};
     }
 
+    /** Component connected: listen for hash changes and handle the current route. */
     connectedCallback() {
         window.addEventListener('hashchange', () => this.handleRoute());
         this.handleRoute();
     }
 
+    /** Handle a route change: fade the current view out, then after 150 ms render the slot for the new hash route (default #tasks) and dispatch a route-changed event. */
     async handleRoute() {
         const hash = window.location.hash || '#tasks';
         const route = hash.slice(1);
@@ -28,6 +31,7 @@ class SovereignRouter extends HTMLElement {
         }, 150);
     }
 
+    /** Render the router view for a route: the fade-in wrapper exposing the slot named for that route. */
     render(route) {
         this.shadowRoot.innerHTML = `
             <style>
